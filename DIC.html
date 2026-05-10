@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIC发生机制链条排序练习</title>
+  <style>
+    :root{
+      --bg:#f6f8fb;
+      --card:#ffffff;
+      --primary:#2f6fed;
+      --primary-light:#eaf1ff;
+      --success:#18a058;
+      --danger:#d03050;
+      --warning:#f0a020;
+      --text:#1f2d3d;
+      --sub:#5b6b7b;
+      --border:#d9e1ec;
+      --shadow:0 8px 24px rgba(31,45,61,.08);
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:"Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+
+    .container{
+      max-width:1100px;
+      margin:32px auto;
+      padding:24px;
+    }
+
+    .header{
+      background:linear-gradient(135deg,#2f6fed,#5b8cff);
+      color:#fff;
+      padding:24px;
+      border-radius:18px;
+      box-shadow:var(--shadow);
+    }
+
+    .header h1{
+      margin:0 0 10px 0;
+      font-size:30px;
+    }
+
+    .header p{
+      margin:6px 0;
+      line-height:1.7;
+      opacity:.95;
+    }
+
+    .layout{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:22px;
+      margin-top:22px;
+    }
+
+    .panel{
+      background:var(--card);
+      border-radius:18px;
+      padding:20px;
+      box-shadow:var(--shadow);
+      min-height:500px;
+    }
+
+    .panel h2{
+      margin-top:0;
+      font-size:22px;
+    }
+
+    .tips{
+      font-size:14px;
+      color:var(--sub);
+      line-height:1.7;
+      margin-bottom:14px;
+      background:#f8fbff;
+      border:1px solid #e4eefc;
+      padding:12px 14px;
+      border-radius:12px;
+    }
+
+    .list{
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      min-height:320px;
+      padding:6px;
+      border:2px dashed transparent;
+      border-radius:14px;
+      transition:.2s;
+    }
+
+    .list.drag-over{
+      background:#f7fbff;
+      border-color:#bcd3ff;
+    }
+
+    .item{
+      background:#fff;
+      border:1px solid var(--border);
+      border-left:6px solid var(--primary);
+      border-radius:14px;
+      padding:14px 16px;
+      cursor:grab;
+      user-select:none;
+      box-shadow:0 4px 10px rgba(0,0,0,.04);
+      transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+      line-height:1.6;
+    }
+
+    .item:hover{
+      transform:translateY(-1px);
+      box-shadow:0 8px 16px rgba(0,0,0,.06);
+      background:#fcfdff;
+    }
+
+    .item.dragging{
+      opacity:.45;
+      cursor:grabbing;
+    }
+
+    .item.correct{
+      border-left-color:var(--success);
+      background:#f1fbf5;
+      border-color:#c9ecd7;
+    }
+
+    .item.wrong{
+      border-left-color:var(--danger);
+      background:#fff4f6;
+      border-color:#f3c7d1;
+    }
+
+    .item .small{
+      display:block;
+      color:var(--sub);
+      font-size:13px;
+      margin-top:4px;
+    }
+
+    .controls{
+      display:flex;
+      flex-wrap:wrap;
+      gap:12px;
+      margin-top:18px;
+    }
+
+    button{
+      border:none;
+      border-radius:12px;
+      padding:12px 18px;
+      font-size:15px;
+      cursor:pointer;
+      transition:.2s;
+    }
+
+    .btn-primary{
+      background:var(--primary);
+      color:#fff;
+    }
+
+    .btn-primary:hover{ filter:brightness(1.05); }
+
+    .btn-secondary{
+      background:#eef2f7;
+      color:var(--text);
+    }
+
+    .btn-secondary:hover{ background:#e4eaf2; }
+
+    .btn-warning{
+      background:var(--warning);
+      color:#fff;
+    }
+
+    .btn-warning:hover{ filter:brightness(1.04); }
+
+    .status{
+      margin-top:18px;
+      padding:14px 16px;
+      border-radius:12px;
+      font-size:15px;
+      line-height:1.7;
+      background:#f8fafc;
+      border:1px solid #e7edf5;
+      min-height:54px;
+    }
+
+    .legend{
+      margin-top:14px;
+      font-size:14px;
+      color:var(--sub);
+      line-height:1.8;
+    }
+
+    .footer-note{
+      margin-top:20px;
+      font-size:13px;
+      color:var(--sub);
+    }
+
+    .number{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      width:26px;
+      height:26px;
+      border-radius:50%;
+      background:var(--primary-light);
+      color:var(--primary);
+      font-weight:bold;
+      margin-right:10px;
+      flex-shrink:0;
+    }
+
+    .item-row{
+      display:flex;
+      align-items:flex-start;
+    }
+
+    @media (max-width: 900px){
+      .layout{
+        grid-template-columns:1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>DIC发生机制链条拖拽排序练习</h1>
+      <p>任务：请将左侧打乱的机制环节拖拽到右侧，并按正确顺序排列。</p>
+      <p>目标链条：从<strong>病因触发</strong>到<strong>凝血激活</strong>，再到<strong>微血栓形成、消耗性低凝、纤溶增强和出血/器官功能障碍</strong>。</p>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>打乱的环节</h2>
+        <div class="tips">
+          操作方式：拖动卡片到右侧排序区；也可以在同一区域内上下拖动调整顺序。
+        </div>
+        <div id="pool" class="list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>你的排序区</h2>
+        <div class="tips">
+          请按DIC病理生理发展的先后顺序排列。完成后点击“检查答案”。
+        </div>
+        <div id="answer" class="list"></div>
+
+        <div class="controls">
+          <button class="btn-primary" onclick="checkAnswer()">检查答案</button>
+          <button class="btn-secondary" onclick="resetGame()">重置</button>
+          <button class="btn-warning" onclick="showHint()">显示提示</button>
+        </div>
+
+        <div id="status" class="status">请开始拖拽排序。</div>
+        <div class="legend">
+          建议学生思考：<br>
+          1. DIC为什么先是“凝血被激活”？<br>
+          2. 为什么后来又会“出血”？<br>
+          3. 哪一步导致微循环障碍和器官功能损伤？
+        </div>
+      </section>
+    </div>
+
+    <div class="footer-note">
+      说明：本练习采用HTML + CSS + JavaScript原生实现，可直接保存为 .html 文件后双击打开。
+    </div>
+  </div>
+
+  <script>
+    const correctOrder = [
+      "严重感染、产科意外、恶性肿瘤、严重创伤等病因触发",
+      "组织因子释放增多或血管内皮细胞损伤",
+      "凝血系统被广泛激活，凝血酶大量生成",
+      "纤维蛋白形成增多并在微血管内广泛沉积",
+      "广泛微血栓形成，导致微循环障碍和器官灌注不足",
+      "血小板和凝血因子大量消耗，形成消耗性低凝状态",
+      "继发性纤维蛋白溶解增强，FDP和D-二聚体升高",
+      "最终出现出血、休克及多器官功能障碍"
+    ];
+
+    const hintText = [
+      "提示1：先找“病因触发”作为起点。",
+      "提示2：启动机制通常是“组织因子增加/内皮损伤”。",
+      "提示3：出血不是最早事件，而是发生在凝血物质被消耗及纤溶增强之后。"
+    ];
+
+    const pool = document.getElementById("pool");
+    const answer = document.getElementById("answer");
+    const statusBox = document.getElementById("status");
+
+    let draggedItem = null;
+    let hintIndex = 0;
+
+    function shuffle(array){
+      const arr = [...array];
+      for(let i = arr.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function createItem(text){
+      const div = document.createElement("div");
+      div.className = "item";
+      div.draggable = true;
+      div.dataset.value = text;
+      div.innerHTML = `
+        <div class="item-row">
+          <span class="number">≡</span>
+          <div>${text}<span class="small">拖拽排序</span></div>
+        </div>
+      `;
+
+      div.addEventListener("dragstart", () => {
+        draggedItem = div;
+        div.classList.add("dragging");
+      });
+
+      div.addEventListener("dragend", () => {
+        div.classList.remove("dragging");
+        draggedItem = null;
+      });
+
+      return div;
+    }
+
+    function getDragAfterElement(container, y) {
+      const draggableElements = [...container.querySelectorAll(".item:not(.dragging)")];
+
+      return draggableElements.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        if (offset < 0 && offset > closest.offset) {
+          return { offset: offset, element: child };
+        } else {
+          return closest;
+        }
+      }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    function setupContainer(container){
+      container.addEventListener("dragover", e => {
+        e.preventDefault();
+        container.classList.add("drag-over");
+        const afterElement = getDragAfterElement(container, e.clientY);
+        if (!draggedItem) return;
+        if (afterElement == null) {
+          container.appendChild(draggedItem);
+        } else {
+          container.insertBefore(draggedItem, afterElement);
+        }
+      });
+
+      container.addEventListener("dragleave", () => {
+        container.classList.remove("drag-over");
+      });
+
+      container.addEventListener("drop", e => {
+        e.preventDefault();
+        container.classList.remove("drag-over");
+      });
+    }
+
+    function initGame(){
+      pool.innerHTML = "";
+      answer.innerHTML = "";
+      statusBox.textContent = "请开始拖拽排序。";
+      hintIndex = 0;
+
+      const shuffled = shuffle(correctOrder);
+      shuffled.forEach(text => {
+        pool.appendChild(createItem(text));
+      });
+
+      clearStyles();
+    }
+
+    function clearStyles(){
+      document.querySelectorAll(".item").forEach(item => {
+        item.classList.remove("correct", "wrong");
+      });
+    }
+
+    function checkAnswer(){
+      clearStyles();
+      const items = [...answer.querySelectorAll(".item")];
+
+      if(items.length !== correctOrder.length){
+        statusBox.innerHTML = `你还没有完成全部排序。当前只放入了 <strong>${items.length}</strong> / <strong>${correctOrder.length}</strong> 个环节。`;
+        return;
+      }
+
+      let correctCount = 0;
+
+      items.forEach((item, index) => {
+        if(item.dataset.value === correctOrder[index]){
+          item.classList.add("correct");
+          correctCount++;
+        } else {
+          item.classList.add("wrong");
+        }
+      });
+
+      if(correctCount === correctOrder.length){
+        statusBox.innerHTML = `✅ 恭喜，排序完全正确！你已正确梳理出DIC发生机制链条。`;
+      } else {
+        statusBox.innerHTML = `已正确排序 <strong>${correctCount}</strong> / <strong>${correctOrder.length}</strong> 个环节。请根据标色继续调整：绿色正确，红色需调整。`;
+      }
+    }
+
+    function resetGame(){
+      initGame();
+    }
+
+    function showHint(){
+      if(hintIndex < hintText.length){
+        statusBox.innerHTML = hintText[hintIndex];
+        hintIndex++;
+      } else {
+        statusBox.innerHTML = "提示已全部显示：病因触发 → 启动凝血 → 纤维蛋白沉积/微血栓 → 消耗性低凝 → 纤溶增强 → 出血和器官功能障碍。";
+      }
+    }
+
+    setupContainer(pool);
+    setupContainer(answer);
+    initGame();
+  </script>
+</body>
+</html>
